@@ -17,6 +17,13 @@ set RAPID_itrs = 5
 set CPUs       = auto
 
 set path = ( `dirname $0` $path )
+if (! $?CCP4_SCR) then
+    if ($?TMPDIR) then
+        setenv CCP4_SCR $TMPDIR
+    else
+        setenv CCP4_SCR /tmp
+    endif
+endif
 set tempfile = ${CCP4_SCR}/F000_temp$$
 
 
@@ -1044,6 +1051,13 @@ cat << EOF-script >! map_vacuum_level.com
 #
 set map = "\$1"
 
+if (! \$?CCP4_SCR) then
+    if (\$?TMPDIR) then
+        setenv CCP4_SCR \$TMPDIR
+    else
+        setenv CCP4_SCR /tmp
+    endif
+endif
 set tempfile = \${CCP4_SCR}/vacuum\$\$
 
 
@@ -1083,7 +1097,23 @@ set mean = \`awk '{++n;sum+=\$1} END{print sum/n}' \${tempfile}map.txt\`
 echo "cell volume is : \$CELLvolume    mean electron density: \$mean electrons/A^3"
 
 if (\$?histograms) then
-    ~jamesh/awk/histogram.awk -v bs=0.01 \${tempfile}map.txt | sort -g >! hist0.txt
+    # optional debugging histograms need histogram.awk (not part of this package):
+    # set HISTOGRAM_AWK=/path/to/histogram.awk or put histogram.awk in your PATH
+    set histogram_awk = ""
+    if (\$?HISTOGRAM_AWK) then
+        set histogram_awk = "\$HISTOGRAM_AWK"
+    endif
+    if ("\$histogram_awk" == "") then
+        which histogram.awk >& /dev/null
+        if (! \$status) set histogram_awk = histogram.awk
+    endif
+    if ("\$histogram_awk" == "") then
+        echo "histogram.awk not found (set HISTOGRAM_AWK), skipping histograms"
+        unset histograms
+    endif
+endif
+if (\$?histograms) then
+    \$histogram_awk -v bs=0.01 \${tempfile}map.txt | sort -g >! hist0.txt
 endif
 
 
@@ -1178,13 +1208,13 @@ echo "\$map vacuum level: \$vacuum +/- \$mad  occupies \${frac}% of map"
 if(\$?histograms) then
     set bs = \`echo \$mad | awk '\$1==0{\$1=1e-6} {print \$1/10}'\`
     awk -v vacuum=\$vacuum '{print \$1-vacuum}' \${tempfile}sorted.txt |\\
-    ~jamesh/awk/histogram.awk -v bs=\$bs |\\
+    \$histogram_awk -v bs=\$bs |\\
       sort -g >! baseline_hist.txt
     awk -v vacuum=\$vacuum '{print \$1-vacuum}' \${tempfile}map.txt |\\
-    ~jamesh/awk/histogram.awk -v bs=\$bs |\\
+    \$histogram_awk -v bs=\$bs |\\
       sort -g >! hist.txt
     cat \${tempfile}map.txt |\\
-    ~jamesh/awk/histogram.awk -v bs=\$bs |\\
+    \$histogram_awk -v bs=\$bs |\\
       sort -g >! hist0.txt
 endif
 
