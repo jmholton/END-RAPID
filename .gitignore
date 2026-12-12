@@ -11,3 +11,5 @@ __pycache__/
 *.def
 seeds.txt
 *_001.*
+# site-local settings (never committed)
+settings.local
